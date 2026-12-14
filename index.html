@@ -181,12 +181,12 @@
               </div>
 
               <details class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-slate-50">
-                <summary class="cursor-pointer text-xs font-semibold text-slate-700">顧客資料 / 備注（選填）</summary>
+                <summary class="cursor-pointer text-xs font-semibold text-slate-700">顧客資料 / 備註（選填）</summary>
                 <div class="grid grid-cols-2 gap-1.5 mt-2">
                   <input type="text" id="custName" placeholder="顧客姓名" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
                   <input type="tel" inputmode="tel" id="custPhone" placeholder="顧客電話" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
                   <input type="text" id="custIg" placeholder="顧客 IG" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
-                  <input type="text" id="orderNote" placeholder="備注" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
+                  <input type="text" id="orderNote" placeholder="備註" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
                 </div>
               </details>
             </div>
@@ -215,7 +215,7 @@
         </div>
 
         <div class="bg-white border border-slate-300 rounded-2xl p-4 overflow-x-auto">
-          <div class="flex justify-between items-center mb-3">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
             <h2 class="font-bold text-base text-slate-900">現有貨品列表（可直接修改資訊或新增顏色）</h2>
             <button onclick="refreshData()" class="text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 border border-slate-300 px-3 py-2 rounded-xl">↻ 重新整理</button>
           </div>
@@ -241,7 +241,7 @@
       <section id="view-orders" class="hidden bg-white border border-slate-300 rounded-2xl p-4 h-full overflow-y-auto ipad-scroll">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <h2 class="font-bold text-base text-slate-900">訂單記錄管理（《2_訂單主表》）</h2>
-          <input type="text" id="orderSearch" oninput="renderOrdersTable()" placeholder="搜尋編號 / 顧客 / 備注..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-base text-slate-900 focus:bg-white focus:outline-none" />
+          <input type="text" id="orderSearch" oninput="renderOrdersTable()" placeholder="搜尋編號 / 顧客 / 備註..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-base text-slate-900 focus:bg-white focus:outline-none" />
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
@@ -254,7 +254,7 @@
                 <th class="p-2.5 font-bold">付款方式</th>
                 <th class="p-2.5 font-bold">顧客 / IG</th>
                 <th class="p-2.5 font-bold">狀態</th>
-                <th class="p-2.5 font-bold">備注</th>
+                <th class="p-2.5 font-bold">備註</th>
                 <th class="p-2.5 font-bold">操作</th>
               </tr>
             </thead>
@@ -382,6 +382,16 @@
       const raw = String(prod['貨品顏色種類'] || '').trim();
       if (!raw || raw === '單一款式') return [];
       return raw.split(',').map(s => s.trim()).filter(c => c && c !== '單一款式');
+    }
+
+    function getProductDetailCount(prod) {
+      const pCode = String(prod['貨品編號'] || '').trim();
+      const pName = String(prod['貨品名稱'] || '').trim();
+      return state.details.filter(d => {
+        const dCode = String(d['貨品編號'] || '').trim();
+        const dName = String(d['售出貨品'] || d['貨品名稱'] || '').trim();
+        return (pCode && dCode === pCode) || (pName && dName === pName);
+      }).length;
     }
 
     function formatNowTime() {
@@ -842,6 +852,7 @@
       document.getElementById('productTableBody').innerHTML = state.products.map((p, idx) => {
         const single = isSingleStyle(p);
         const colors = parseProductColors(p);
+        const canDelete = getProductDetailCount(p) === 0;
 
         let colorStatusHtml = '';
         if (single) {
@@ -856,6 +867,10 @@
             </span>
           `).join('');
         }
+
+        const deleteBtnHtml = canDelete
+          ? `<button type="button" onclick="deleteProduct(${idx})" id="btn-del-prod-${idx}" class="bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-800 border border-rose-300 font-semibold text-xs px-2.5 py-2 rounded-lg transition whitespace-nowrap">刪除</button>`
+          : `<button type="button" disabled class="bg-slate-100 text-slate-400 border border-slate-200 font-semibold text-xs px-2.5 py-2 rounded-lg whitespace-nowrap cursor-not-allowed">刪除</button>`;
 
         return `
           <tr class="border-b border-slate-200 hover:bg-slate-50">
@@ -874,13 +889,44 @@
             </td>
             <td class="p-2.5"><input type="number" inputmode="numeric" id="p-price-${idx}" value="${p['售價']}" class="border border-slate-300 rounded-lg px-2 py-1.5 w-24 text-right font-semibold text-base text-slate-900 bg-white" /></td>
             <td class="p-2.5"><input type="number" inputmode="numeric" id="p-stock-${idx}" value="${p['庫存數量']}" class="border border-slate-300 rounded-lg px-2 py-1.5 w-20 text-right font-semibold text-base text-slate-900 bg-white" /></td>
-            <td class="p-2.5 text-xs font-semibold">${Number(p['庫存數量']) > 0 ? '<span class="text-teal-800">上架中</span>' : '<span class="text-rose-800">缺貨</span>'}</td>
+            <td class="p-2.5 text-xs font-semibold whitespace-nowrap">${Number(p['庫存數量']) > 0 ? '<span class="text-teal-800">上架中</span>' : '<span class="text-rose-800">缺貨</span>'}</td>
             <td class="p-2.5">
-              <button onclick="saveProductRow(${idx})" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3.5 py-2 rounded-lg transition">儲存</button>
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <button onclick="saveProductRow(${idx})" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3 py-2 rounded-lg transition">儲存</button>
+                ${deleteBtnHtml}
+              </div>
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    async function deleteProduct(idx) {
+      const p = state.products[idx];
+      if (!p || getProductDetailCount(p) > 0) return;
+      if (!confirm(`確定要刪除貨品「${p['貨品編號']} ${p['貨品名稱']}」嗎？\n此操作無法復原。`)) return;
+
+      const btn = document.getElementById(`btn-del-prod-${idx}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '刪除中...';
+      }
+      try {
+        const res = await postApi({
+          action: 'deleteProduct',
+          code: p['貨品編號'],
+          name: p['貨品名稱']
+        });
+        if (res.status !== 'ok') throw new Error(res.message);
+        showToast(res.message || `已刪除貨品 ${p['貨品名稱']}`);
+        await fetchSheetDataWithPin(state.pin);
+      } catch (err) {
+        alert('刪除失敗：' + err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '刪除';
+        }
+      }
     }
 
     async function addNewProduct() {
@@ -960,19 +1006,21 @@
 
       document.getElementById('ordersTableBody').innerHTML = rows.map(o => {
         const oid = String(o['訂單編號']);
+        const noteVal = o['備註'] ?? o['備注'] ?? '';
         const itemsText = state.details
           .filter(d => String(d['訂單編號']) === oid)
           .map(d => {
             const c = String(d['貨品顏色'] || '').trim();
-            return `${d['售出貨品']}${c ? `(${c})` : ''}×${d['數量']}`;
+            const pName = d['售出貨品'] || d['貨品名稱'] || '';
+            return `${pName}${c ? `(${c})` : ''}×${d['數量']}`;
           })
           .join('、');
         return `
           <tr class="border-b border-slate-200 hover:bg-slate-50">
-            <td class="p-2.5 font-mono font-bold text-slate-900">${escHtml(oid)}</td>
-            <td class="p-2.5 text-xs text-slate-600">${escHtml(o['日期時間'])}</td>
+            <td class="p-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${escHtml(oid)}</td>
+            <td class="p-2.5 text-xs text-slate-600 whitespace-nowrap">${escHtml(o['日期時間'])}</td>
             <td class="p-2.5 text-xs font-medium text-slate-800">${escHtml(itemsText)}</td>
-            <td class="p-2.5 font-bold text-slate-900">HK$${o['實收總額']}</td>
+            <td class="p-2.5 font-bold text-slate-900 whitespace-nowrap">HK$${o['實收總額']}</td>
             <td class="p-2.5">
               <select id="ord-pay-${escHtml(oid)}" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-900 bg-white">
                 ${['PayMe', '轉數快', '現金'].map(m => `<option ${o['付款方式'] === m ? 'selected' : ''}>${m}</option>`).join('')}
@@ -984,9 +1032,12 @@
                 ${['已完成', '已取消'].map(s => `<option ${o['訂單狀態'] === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </td>
-            <td class="p-2.5"><input id="ord-note-${escHtml(oid)}" value="${escHtml(o['備注'] || '')}" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 w-32 bg-white" /></td>
+            <td class="p-2.5"><input id="ord-note-${escHtml(oid)}" value="${escHtml(noteVal)}" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 w-32 bg-white" /></td>
             <td class="p-2.5">
-              <button onclick="saveOrderRow('${escHtml(oid)}')" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3 py-2 rounded-lg transition">更新</button>
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <button id="btn-save-ord-${escHtml(oid)}" onclick="saveOrderRow('${escHtml(oid)}')" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3 py-2 rounded-lg transition">更新</button>
+                <button id="btn-del-ord-${escHtml(oid)}" onclick="deleteOrder('${escHtml(oid)}')" class="bg-rose-50 hover:bg-rose-100 active:bg-rose-200 text-rose-800 border border-rose-300 font-semibold text-xs px-2.5 py-2 rounded-lg transition">刪除</button>
+              </div>
             </td>
           </tr>
         `;
@@ -995,22 +1046,66 @@
 
     async function saveOrderRow(oid) {
       const orig = state.orders.find(o => String(o['訂單編號']) === oid);
-      const res = await postApi({
-        action: 'updateOrder',
-        order: {
-          id: oid,
-          paymentMethod: document.getElementById(`ord-pay-${oid}`).value,
-          status: document.getElementById(`ord-status-${oid}`).value,
-          note: document.getElementById(`ord-note-${oid}`).value.trim(),
-          customerName: orig['顧客姓名'],
-          customerPhone: orig['顧客電話'],
-          customerIg: orig['顧客IG']
-        }
-      });
-      if (res.status === 'ok') {
-        showToast(`訂單 ${oid} 已更新`);
+      const btn = document.getElementById(`btn-save-ord-${oid}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '更新中...';
+      }
+      try {
+        const res = await postApi({
+          action: 'updateOrder',
+          order: {
+            id: oid,
+            paymentMethod: document.getElementById(`ord-pay-${oid}`).value,
+            status: document.getElementById(`ord-status-${oid}`).value,
+            note: document.getElementById(`ord-note-${oid}`).value.trim(),
+            customerName: orig ? orig['顧客姓名'] : '',
+            customerPhone: orig ? orig['顧客電話'] : '',
+            customerIg: orig ? orig['顧客IG'] : ''
+          }
+        });
+        if (res.status !== 'ok') throw new Error(res.message);
+        showToast(res.message || `訂單 ${oid} 已更新`);
         await fetchSheetDataWithPin(state.pin);
-      } else alert(res.message);
+      } catch (err) {
+        alert('更新失敗：' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '更新';
+        }
+      }
+    }
+
+    async function deleteOrder(oid) {
+      const orig = state.orders.find(o => String(o['訂單編號']) === oid);
+      const isCompleted = orig && String(orig['訂單狀態']).trim() === '已完成';
+      const confirmMsg = isCompleted
+        ? `確定要刪除訂單「${oid}」嗎？\n刪除後將同步移除該筆交易明細，並自動加回相關貨品的庫存數量。`
+        : `確定要刪除已取消的訂單「${oid}」嗎？`;
+
+      if (!confirm(confirmMsg)) return;
+
+      const btn = document.getElementById(`btn-del-ord-${oid}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '刪除中...';
+      }
+      try {
+        const res = await postApi({
+          action: 'deleteOrder',
+          orderId: oid
+        });
+        if (res.status !== 'ok') throw new Error(res.message);
+        showToast(res.message || `已刪除訂單 ${oid}`);
+        await fetchSheetDataWithPin(state.pin);
+      } catch (err) {
+        alert('刪除訂單失敗：' + err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '刪除';
+        }
+      }
     }
 
     function renderStats() {
