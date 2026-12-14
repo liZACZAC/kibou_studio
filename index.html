@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="h-full overflow-hidden">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -9,32 +9,39 @@
   <title>市集 POS 與試算表管理系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* 消除 iPad Safari 點擊延遲與防誤觸選取 */
     html, body {
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
+    }
+    .safe-screen {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
     }
     button, select, summary {
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
     }
-    /* 讓捲動條在 iPad 上更順滑 */
     .ipad-scroll {
       -webkit-overflow-scrolling: touch;
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen antialiased">
+<body class="bg-slate-100 text-slate-900 h-full overflow-hidden antialiased">
 
-  <!-- 非阻斷式頂部操作提示橫幅（成功入數/更新時自動顯示，不需額外點擊關閉） -->
-  <div id="toastBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2.5 border border-slate-600 transition-opacity">
+  <!-- 非阻斷式頂部操作提示橫幅 -->
+  <div id="toastBanner" class="hidden fixed top-8 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-5 py-2.5 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2.5 border border-slate-600">
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
     <span id="toastText"></span>
   </div>
 
   <!-- 全螢幕登入驗證畫面 -->
-  <div id="loginOverlay" class="fixed inset-0 bg-slate-200/95 flex items-center justify-center z-50 p-4">
+  <div id="loginOverlay" class="safe-screen fixed inset-0 bg-slate-200 flex items-center justify-center z-50 p-4">
     <div class="bg-white border border-slate-300 rounded-2xl max-w-sm w-full p-7 shadow-md">
       <div class="text-center mb-6">
         <div class="w-14 h-14 bg-slate-100 border border-slate-300 text-slate-700 rounded-2xl flex items-center justify-center mx-auto mb-3">
@@ -69,65 +76,65 @@
     </div>
   </div>
 
-  <!-- 主系統介面 -->
-  <div id="appContainer" class="hidden flex flex-col md:h-[100dvh]">
-    <!-- 頂部導覽列（針對 iPad 觸控放大按鈕高度） -->
-    <header class="bg-white border-b border-slate-300 shadow-xs sticky top-0 z-30 shrink-0">
-      <div class="max-w-[1400px] mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+  <!-- 主系統介面（鎖定 100% 視窗高度，避開 iPadOS 狀態列遮擋） -->
+  <div id="appContainer" class="hidden safe-screen flex flex-col h-full overflow-hidden bg-slate-100">
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-300 shrink-0 z-20">
+      <div class="max-w-[1400px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="text-base sm:text-lg font-bold text-slate-900 tracking-wide">市集 POS</span>
-          <span id="syncBadge" class="text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-full">已連線</span>
+          <span id="syncBadge" class="text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-full">已連線</span>
         </div>
-        <nav class="flex flex-wrap items-center gap-1.5 text-sm">
-          <button onclick="switchTab('pos')" id="tab-pos" class="tab-btn bg-slate-700 text-white font-semibold px-3.5 py-2 rounded-xl">POS 入數台</button>
-          <button onclick="switchTab('products')" id="tab-products" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3.5 py-2 rounded-xl">貨品與顏色</button>
-          <button onclick="switchTab('orders')" id="tab-orders" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3.5 py-2 rounded-xl">交易記錄</button>
-          <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3.5 py-2 rounded-xl">總收入統計</button>
-          <span class="h-5 w-px bg-slate-300 mx-0.5 hidden sm:inline-block"></span>
-          <button id="globalRefreshBtn" onclick="refreshData()" class="bg-sky-50 hover:bg-sky-100 active:bg-sky-200 text-sky-900 font-semibold border border-sky-300 px-3 py-2 rounded-xl text-xs transition">↻ 重新整理</button>
-          <button onclick="openSettings()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium border border-slate-300 px-3 py-2 rounded-xl text-xs">設定</button>
-          <button onclick="logoutPos()" class="bg-slate-100 hover:bg-rose-100 text-slate-800 hover:text-rose-900 font-medium border border-slate-300 hover:border-rose-300 px-3 py-2 rounded-xl text-xs transition">鎖定登出</button>
+        <nav class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm">
+          <button onclick="switchTab('pos')" id="tab-pos" class="tab-btn bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-xl">POS 入數台</button>
+          <button onclick="switchTab('products')" id="tab-products" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3 py-1.5 rounded-xl">貨品與顏色</button>
+          <button onclick="switchTab('orders')" id="tab-orders" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3 py-1.5 rounded-xl">交易記錄</button>
+          <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3 py-1.5 rounded-xl">總收入統計</button>
+          <span class="h-4 w-px bg-slate-300 mx-0.5 hidden sm:inline-block"></span>
+          <button id="globalRefreshBtn" onclick="refreshData()" class="bg-sky-50 hover:bg-sky-100 active:bg-sky-200 text-sky-900 font-semibold border border-sky-300 px-2.5 py-1.5 rounded-xl text-xs transition">↻ 重新整理</button>
+          <button onclick="openSettings()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium border border-slate-300 px-2.5 py-1.5 rounded-xl text-xs">設定</button>
+          <button onclick="logoutPos()" class="bg-slate-100 hover:bg-rose-100 text-slate-800 hover:text-rose-900 font-medium border border-slate-300 hover:border-rose-300 px-2.5 py-1.5 rounded-xl text-xs transition">鎖定登出</button>
         </nav>
       </div>
     </header>
 
-    <main class="max-w-[1400px] w-full mx-auto p-3 sm:p-4 flex-1 md:overflow-hidden">
+    <main class="max-w-[1400px] w-full mx-auto p-2.5 sm:p-3 flex-1 min-h-0 overflow-hidden">
 
-      <!-- 1. POS 入數台（md 以上即啟用左右雙欄，iPad 直向與橫向均不需上下捲動） -->
-      <section id="view-pos" class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 md:h-full">
-        <!-- 左側貨品點選區 -->
-        <div class="md:col-span-7 bg-white border border-slate-300 rounded-2xl p-3.5 shadow-xs flex flex-col md:h-full md:overflow-hidden">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
+      <!-- 1. POS 入數台 -->
+      <section id="view-pos" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-3 h-full min-h-0">
+        <!-- 左側貨品點選區（獨立內部捲動） -->
+        <div class="md:col-span-7 bg-white border border-slate-300 rounded-2xl p-3 flex flex-col h-full min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 mb-2.5 shrink-0">
             <div id="categoryFilters" class="flex flex-wrap gap-1.5"></div>
-            <input type="text" id="posSearch" oninput="renderPosProducts()" placeholder="搜尋貨品名稱..."
-              class="bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 w-44 sm:w-48" />
+            <input type="text" id="posSearch" oninput="renderPosProducts()" placeholder="搜尋貨品..."
+              class="bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-1.5 text-base text-slate-900 placeholder:text-slate-400 w-36 lg:w-44 shrink-0" />
           </div>
-          <div id="posProductGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto ipad-scroll pr-1 flex-1 content-start"></div>
+          <div id="posProductGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto ipad-scroll pr-1 flex-1 min-h-0 content-start"></div>
         </div>
 
-        <!-- 右側結帳單 -->
-        <div class="md:col-span-5 bg-white border border-slate-300 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between md:h-full md:overflow-hidden">
+        <!-- 右側結帳單（固定在畫面內，購物車明細獨立捲動） -->
+        <div class="md:col-span-5 bg-white border border-slate-300 rounded-2xl p-3 flex flex-col justify-between h-full min-h-0 overflow-hidden">
           <div class="flex flex-col flex-1 min-h-0">
-            <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-2.5 shrink-0">
+            <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-2 shrink-0">
               <h2 class="font-bold text-base text-slate-900">當前結帳單</h2>
-              <button onclick="clearCart()" class="text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-100 px-2.5 py-1.5 rounded-lg transition">清空購物車</button>
+              <button onclick="clearCart()" class="text-xs font-semibold text-slate-600 hover:text-rose-700 bg-slate-100 px-2.5 py-1 rounded-lg transition">清空購物車</button>
             </div>
 
-            <!-- 購物車明細（項目多時內部捲動，不擠壓下方收款按鈕） -->
-            <div id="cartList" class="space-y-2 overflow-y-auto ipad-scroll mb-2.5 flex-1 min-h-[110px] pr-0.5">
-              <p class="text-slate-500 text-sm text-center py-8">請點選左側貨品加入購物車</p>
+            <!-- 購物車明細 -->
+            <div id="cartList" class="space-y-1.5 overflow-y-auto ipad-scroll mb-2 flex-1 min-h-[72px] pr-0.5">
+              <p class="text-slate-500 text-sm text-center py-6">請點選左側貨品加入購物車</p>
             </div>
 
             <!-- 金額計算與付款設定區 -->
-            <div class="shrink-0 space-y-2.5">
-              <div class="bg-slate-50 p-3 rounded-xl space-y-2 text-sm border border-slate-200">
+            <div class="shrink-0 space-y-2">
+              <div class="bg-slate-50 p-2.5 rounded-xl space-y-1.5 text-sm border border-slate-200">
                 <div class="flex justify-between text-slate-700">
                   <span class="font-medium">商品小計</span>
                   <span class="font-bold text-slate-900">HK$<span id="cartSubtotal">0</span></span>
                 </div>
-                <label class="flex items-center justify-between cursor-pointer text-slate-700 py-0.5">
-                  <span class="flex items-center gap-2.5 font-medium">
-                    <input type="checkbox" id="igDiscount" onchange="recalcCart()" class="w-5 h-5 accent-slate-700 rounded" />
+                <label class="flex items-center justify-between cursor-pointer text-slate-700">
+                  <span class="flex items-center gap-2 font-medium">
+                    <input type="checkbox" id="igDiscount" onchange="recalcCart()" class="w-4 h-4 accent-slate-700 rounded" />
                     <span>IG Follow 優惠（減 $5）</span>
                   </span>
                   <span id="igDiscountText" class="text-teal-800 font-bold">-$0</span>
@@ -135,69 +142,69 @@
                 <div class="flex items-center justify-between gap-2 text-slate-700">
                   <span class="font-medium">全單再減（$）</span>
                   <input type="number" inputmode="numeric" id="orderDiscount" value="0" min="0" oninput="recalcCart()"
-                    class="border border-slate-300 rounded-lg px-2.5 py-1 w-24 text-right font-semibold text-base text-slate-900 bg-white focus:outline-none focus:border-slate-600" />
+                    class="border border-slate-300 rounded-lg px-2 py-0.5 w-24 text-right font-semibold text-base text-slate-900 bg-white focus:outline-none focus:border-slate-600" />
                 </div>
                 <div class="flex items-center justify-between gap-2 text-slate-700">
                   <span class="font-medium">調整金額（+/-）</span>
                   <input type="number" inputmode="numeric" id="orderAdjustment" value="0" oninput="recalcCart()"
-                    class="border border-slate-300 rounded-lg px-2.5 py-1 w-24 text-right font-semibold text-base text-slate-900 bg-white focus:outline-none focus:border-slate-600" />
+                    class="border border-slate-300 rounded-lg px-2 py-0.5 w-24 text-right font-semibold text-base text-slate-900 bg-white focus:outline-none focus:border-slate-600" />
                 </div>
-                <div class="flex justify-between items-center border-t border-slate-300 pt-2 text-base font-bold text-slate-900">
+                <div class="flex justify-between items-center border-t border-slate-300 pt-1.5 text-base font-bold text-slate-900">
                   <span>實收總額</span>
-                  <span class="text-2xl text-slate-900">HK$<span id="cartTotal">0</span></span>
+                  <span class="text-xl text-slate-900">HK$<span id="cartTotal">0</span></span>
                 </div>
               </div>
 
               <!-- 付款方式 -->
               <div class="grid grid-cols-3 gap-2" id="paymentBtns">
-                <button type="button" onclick="selectPayment('PayMe')" class="pay-btn border-2 border-slate-700 bg-slate-200/80 text-slate-900 font-bold py-2.5 rounded-xl text-sm">PayMe</button>
-                <button type="button" onclick="selectPayment('轉數快')" class="pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2.5 rounded-xl text-sm">轉數快</button>
-                <button type="button" onclick="selectPayment('現金')" class="pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2.5 rounded-xl text-sm">現金</button>
+                <button type="button" onclick="selectPayment('PayMe')" class="pay-btn border-2 border-slate-700 bg-slate-200/80 text-slate-900 font-bold py-2 rounded-xl text-sm">PayMe</button>
+                <button type="button" onclick="selectPayment('轉數快')" class="pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2 rounded-xl text-sm">轉數快</button>
+                <button type="button" onclick="selectPayment('現金')" class="pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2 rounded-xl text-sm">現金</button>
               </div>
 
-              <!-- 現金找贖計算器（含 iPad 一鍵快捷鈔票按鈕） -->
-              <div id="cashCalcBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2">
+              <!-- 現金找贖計算器 -->
+              <div id="cashCalcBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                   <div>
-                    <label class="text-xs font-semibold text-slate-700 block mb-0.5">收取現金（$）</label>
+                    <label class="text-xs font-semibold text-slate-700 block">收取現金（$）</label>
                     <input type="number" inputmode="numeric" id="cashReceived" oninput="calcChange()" placeholder="輸入金額"
-                      class="border border-slate-300 rounded-lg px-2.5 py-1.5 w-28 bg-white font-bold text-base text-slate-900 focus:outline-none" />
+                      class="border border-slate-300 rounded-lg px-2.5 py-1 w-28 bg-white font-bold text-base text-slate-900 focus:outline-none" />
                   </div>
                   <div class="text-right">
                     <span class="text-xs font-semibold text-slate-700 block">應找贖</span>
-                    <span id="cashChange" class="text-xl font-bold text-slate-900">HK$0</span>
+                    <span id="cashChange" class="text-lg font-bold text-slate-900">HK$0</span>
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-1.5 pt-1 border-t border-amber-200/80">
-                  <button type="button" onclick="setQuickCash('exact')" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1.5 rounded-lg">剛好</button>
-                  <button type="button" onclick="setQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1.5 rounded-lg">$100</button>
-                  <button type="button" onclick="setQuickCash(500)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1.5 rounded-lg">$500</button>
-                  <button type="button" onclick="addQuickCash(50)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1.5 rounded-lg">+$50</button>
-                  <button type="button" onclick="addQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1.5 rounded-lg">+$100</button>
+                  <button type="button" onclick="setQuickCash('exact')" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">剛好</button>
+                  <button type="button" onclick="setQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">$100</button>
+                  <button type="button" onclick="setQuickCash(500)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">$500</button>
+                  <button type="button" onclick="addQuickCash(50)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">+$50</button>
+                  <button type="button" onclick="addQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">+$100</button>
                 </div>
               </div>
 
-              <details class="border border-slate-300 rounded-xl p-2 bg-slate-50">
-                <summary class="cursor-pointer text-xs font-semibold text-slate-700 py-0.5 px-1">顧客資料 / 備注（選填）</summary>
-                <div class="grid grid-cols-2 gap-2 mt-2">
-                  <input type="text" id="custName" placeholder="顧客姓名" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-base text-slate-900 bg-white focus:outline-none" />
-                  <input type="tel" inputmode="tel" id="custPhone" placeholder="顧客電話" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-base text-slate-900 bg-white focus:outline-none" />
-                  <input type="text" id="custIg" placeholder="顧客 IG" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-base text-slate-900 bg-white focus:outline-none" />
-                  <input type="text" id="orderNote" placeholder="備注" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-base text-slate-900 bg-white focus:outline-none" />
+              <details class="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-slate-50">
+                <summary class="cursor-pointer text-xs font-semibold text-slate-700">顧客資料 / 備注（選填）</summary>
+                <div class="grid grid-cols-2 gap-1.5 mt-2">
+                  <input type="text" id="custName" placeholder="顧客姓名" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
+                  <input type="tel" inputmode="tel" id="custPhone" placeholder="顧客電話" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
+                  <input type="text" id="custIg" placeholder="顧客 IG" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
+                  <input type="text" id="orderNote" placeholder="備注" class="border border-slate-300 rounded-lg px-2 py-1 text-base text-slate-900 bg-white focus:outline-none" />
                 </div>
               </details>
             </div>
           </div>
 
-          <button id="submitOrderBtn" onclick="submitOrder()" class="mt-2.5 shrink-0 w-full bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold py-3.5 rounded-xl shadow-xs text-base transition">
+          <button id="submitOrderBtn" onclick="submitOrder()" class="mt-2 shrink-0 w-full bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold py-3 rounded-xl text-sm sm:text-base transition">
             ✓ 確認收款並寫入試算表
           </button>
         </div>
       </section>
 
       <!-- 2. 貨品與顏色管理 -->
-      <section id="view-products" class="hidden space-y-4 md:h-full md:overflow-y-auto ipad-scroll pb-6">
-        <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-xs">
+      <section id="view-products" class="hidden space-y-3 h-full overflow-y-auto ipad-scroll pb-4">
+        <div class="bg-white border border-slate-300 rounded-2xl p-4">
           <h2 class="font-bold text-base text-slate-900 mb-3">新增貨品至《1_貨品目錄》</h2>
           <div class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-sm">
             <input type="text" id="newProdCat" placeholder="分類 (如: 匙扣)" value="匙扣" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base text-slate-900 focus:bg-white focus:outline-none" />
@@ -211,7 +218,7 @@
           </div>
         </div>
 
-        <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-xs overflow-x-auto">
+        <div class="bg-white border border-slate-300 rounded-2xl p-4 overflow-x-auto">
           <div class="flex justify-between items-center mb-3">
             <h2 class="font-bold text-base text-slate-900">現有貨品列表（可直接修改資訊或新增顏色）</h2>
             <button onclick="refreshData()" class="text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 border border-slate-300 px-3 py-2 rounded-xl">↻ 重新整理</button>
@@ -235,10 +242,10 @@
       </section>
 
       <!-- 3. 交易記錄與修改 -->
-      <section id="view-orders" class="hidden bg-white border border-slate-300 rounded-2xl p-4 shadow-xs md:h-full md:overflow-y-auto ipad-scroll">
+      <section id="view-orders" class="hidden bg-white border border-slate-300 rounded-2xl p-4 h-full overflow-y-auto ipad-scroll">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <h2 class="font-bold text-base text-slate-900">訂單記錄管理（《2_訂單主表》）</h2>
-          <input type="text" id="orderSearch" oninput="renderOrdersTable()" placeholder="搜尋編號 / 顧客 / 備注..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base text-slate-900 focus:bg-white focus:outline-none" />
+          <input type="text" id="orderSearch" oninput="renderOrdersTable()" placeholder="搜尋編號 / 顧客 / 備注..." class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-1.5 text-base text-slate-900 focus:bg-white focus:outline-none" />
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left border-collapse">
@@ -261,9 +268,9 @@
       </section>
 
       <!-- 4. 總收入統計 -->
-      <section id="view-stats" class="hidden space-y-4 md:h-full md:overflow-y-auto ipad-scroll pb-6">
+      <section id="view-stats" class="hidden space-y-3 h-full overflow-y-auto ipad-scroll pb-4">
         <div id="kpiCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-        <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-xs overflow-x-auto">
+        <div class="bg-white border border-slate-300 rounded-2xl p-4 overflow-x-auto">
           <h2 class="font-bold text-base text-slate-900 mb-3">每日收入統計（同步《4_總收入表》）</h2>
           <table class="w-full text-sm text-left border-collapse">
             <thead>
@@ -283,7 +290,7 @@
     </main>
   </div>
 
-  <!-- 顏色選擇與即時新增顏色彈窗（放大觸控按鈕） -->
+  <!-- 顏色選擇與即時新增顏色彈窗 -->
   <div id="colorModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
     <div class="bg-white border border-slate-300 rounded-2xl max-w-md w-full p-5 shadow-xl">
       <h3 id="colorModalTitle" class="font-bold text-xl text-slate-900 mb-1">選擇貨品顏色</h3>
@@ -459,7 +466,7 @@
 
       const badge = document.getElementById('syncBadge');
       badge.textContent = `已同步 ${formatNowTime()}`;
-      badge.className = 'text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-full';
+      badge.className = 'text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-full';
 
       renderCategories();
       renderPosProducts();
@@ -473,7 +480,7 @@
       const badge = document.getElementById('syncBadge');
       const refreshBtn = document.getElementById('globalRefreshBtn');
       badge.textContent = '同步中...';
-      badge.className = 'text-xs font-semibold bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-full';
+      badge.className = 'text-xs font-semibold bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-0.5 rounded-full';
       if (refreshBtn) {
         refreshBtn.disabled = true;
         refreshBtn.textContent = '同步中...';
@@ -483,7 +490,7 @@
         showToast('已從 Google 試算表同步最新資料');
       } catch (err) {
         badge.textContent = '連線異常';
-        badge.className = 'text-xs font-semibold bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-1 rounded-full';
+        badge.className = 'text-xs font-semibold bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-0.5 rounded-full';
         alert('同步失敗：' + err.message);
       } finally {
         if (refreshBtn) {
@@ -498,8 +505,8 @@
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tab-' + t);
         btn.className = t === tab
-          ? 'tab-btn bg-slate-700 text-white font-semibold px-3.5 py-2 rounded-xl'
-          : 'tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3.5 py-2 rounded-xl';
+          ? 'tab-btn bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-xl'
+          : 'tab-btn text-slate-700 font-medium hover:bg-slate-200/70 px-3 py-1.5 rounded-xl';
       });
     }
 
@@ -530,7 +537,7 @@
       const cats = ['全部', ...new Set(state.products.map(p => p['分類']).filter(Boolean))];
       document.getElementById('categoryFilters').innerHTML = cats.map(c => `
         <button onclick="state.selectedCategory='${escHtml(c)}';renderCategories();renderPosProducts();"
-          class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm transition ${state.selectedCategory === c ? 'bg-slate-700 text-white font-semibold' : 'bg-slate-100 text-slate-700 font-medium border border-slate-300 hover:bg-slate-200'}">
+          class="px-3 py-1 rounded-full text-xs sm:text-sm transition ${state.selectedCategory === c ? 'bg-slate-700 text-white font-semibold' : 'bg-slate-100 text-slate-700 font-medium border border-slate-300 hover:bg-slate-200'}">
           ${escHtml(c)}
         </button>
       `).join('');
@@ -550,25 +557,27 @@
 
         let styleBadge = '';
         if (single) {
-          styleBadge = `<div class="text-xs text-slate-500 mt-1">單一款式</div>`;
+          styleBadge = `<div class="text-xs text-slate-500 truncate">單一款式</div>`;
         } else if (colors.length > 0) {
-          styleBadge = `<div class="text-xs font-medium text-sky-800 mt-1 line-clamp-1">${escHtml(colors.join(' / '))}</div>`;
+          styleBadge = `<div class="text-xs font-medium text-sky-800 truncate">${escHtml(colors.join(' / '))}</div>`;
         } else {
-          styleBadge = `<div class="text-xs font-medium text-amber-800 mt-1">尚未設定顏色</div>`;
+          styleBadge = `<div class="text-xs font-medium text-amber-800 truncate">尚未設定顏色</div>`;
         }
 
         return `
           <button onclick="handleProductClick(${idx})" ${out ? 'disabled' : ''}
-            class="text-left border border-slate-300 rounded-2xl p-3.5 min-h-[104px] transition flex flex-col justify-between ${out ? 'bg-slate-100 opacity-55 cursor-not-allowed' : 'hover:border-slate-600 active:bg-slate-100 active:scale-[0.98] bg-white'}">
-            <div>
-              <div class="flex justify-between text-xs text-slate-500 mb-1">
-                <span class="font-medium">${escHtml(p['分類'])}</span>
-                <span>餘 ${stock}</span>
+            class="text-left border border-slate-300 rounded-xl p-2.5 h-[96px] overflow-hidden transition flex flex-col justify-between ${out ? 'bg-slate-100 opacity-55 cursor-not-allowed' : 'hover:border-slate-600 active:bg-slate-100 active:scale-[0.98] bg-white'}">
+            <div class="w-full min-w-0">
+              <div class="flex justify-between items-center text-[11px] text-slate-500 mb-0.5">
+                <span class="font-medium truncate">${escHtml(p['分類'])}</span>
+                <span class="shrink-0 ml-1">餘 ${stock}</span>
               </div>
-              <div class="font-bold text-sm sm:text-base text-slate-900 leading-snug">${escHtml(p['貨品名稱'])}</div>
-              ${styleBadge}
+              <div class="font-bold text-sm text-slate-900 truncate leading-tight">${escHtml(p['貨品名稱'])}</div>
+              <div class="mt-0.5">${styleBadge}</div>
             </div>
-            <div class="mt-2 font-bold text-sm sm:text-base text-slate-800">HK$${p['售價']}</div>
+            <div class="w-full pt-1 border-t border-slate-100 flex items-center justify-between">
+              <span class="font-bold text-sm text-slate-900">HK$${p['售價']}</span>
+            </div>
           </button>
         `;
       }).join('');
@@ -691,7 +700,7 @@
     function renderCart() {
       const container = document.getElementById('cartList');
       if (!state.cart.length) {
-        container.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">請點選左側貨品加入購物車</p>';
+        container.innerHTML = '<p class="text-slate-500 text-sm text-center py-6">請點選左側貨品加入購物車</p>';
         recalcCart();
         return;
       }
@@ -703,18 +712,18 @@
           colorBadge = `<span class="text-xs font-semibold bg-sky-100 text-sky-900 border border-sky-300 px-1.5 py-0.5 rounded">${escHtml(item.color)}</span>`;
         }
         return `
-          <div class="border border-slate-300 rounded-xl p-2.5 flex items-center justify-between gap-2 text-sm bg-slate-50">
+          <div class="border border-slate-300 rounded-xl p-2 flex items-center justify-between gap-2 text-sm bg-slate-50">
             <div class="flex-1 min-w-0">
               <div class="font-bold text-slate-900 truncate">${escHtml(item.name)} ${colorBadge}</div>
-              <div class="text-xs text-slate-600 mt-1 flex items-center gap-2">
+              <div class="text-xs text-slate-600 mt-0.5 flex items-center gap-2">
                 <span>單價 $${item.price}</span>
                 <label class="flex items-center gap-1">單件減 $<input type="number" inputmode="numeric" min="0" value="${item.itemDiscount}" onchange="state.cart[${idx}].itemDiscount=Number(this.value||0);recalcCart();" class="w-14 border border-slate-300 rounded px-1.5 py-0.5 bg-white text-slate-900 font-semibold text-base text-right" /></label>
               </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button onclick="changeQty(${idx}, -1)" class="w-10 h-10 rounded-xl bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 font-bold text-lg">-</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="changeQty(${idx}, -1)" class="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 font-bold text-lg">-</button>
               <span class="w-6 text-center font-bold text-base text-slate-900">${item.qty}</span>
-              <button onclick="changeQty(${idx}, 1)" class="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold text-lg">+</button>
+              <button onclick="changeQty(${idx}, 1)" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold text-lg">+</button>
             </div>
           </div>
         `;
@@ -760,8 +769,8 @@
       document.querySelectorAll('.pay-btn').forEach(btn => {
         const active = btn.textContent === method;
         btn.className = active
-          ? 'pay-btn border-2 border-slate-700 bg-slate-200/80 text-slate-900 font-bold py-2.5 rounded-xl text-sm'
-          : 'pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2.5 rounded-xl text-sm';
+          ? 'pay-btn border-2 border-slate-700 bg-slate-200/80 text-slate-900 font-bold py-2 rounded-xl text-sm'
+          : 'pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2 rounded-xl text-sm';
       });
       document.getElementById('cashCalcBox').classList.toggle('hidden', method !== '現金');
     }
@@ -1006,7 +1015,7 @@
         { label: '轉數快總收款', val: `HK$${fps}`, sub: totalRev ? `${((fps/totalRev)*100).toFixed(1)}%` : '0%' },
         { label: '現金總收款', val: `HK$${cash}`, sub: totalRev ? `${((cash/totalRev)*100).toFixed(1)}%` : '0%' }
       ].map(k => `
-        <div class="bg-white border border-slate-300 rounded-2xl p-4 shadow-xs">
+        <div class="bg-white border border-slate-300 rounded-2xl p-4">
           <div class="text-xs font-semibold text-slate-600">${k.label}</div>
           <div class="text-2xl font-bold text-slate-900 my-1">${k.val}</div>
           <div class="text-xs text-slate-600">${k.sub}</div>
