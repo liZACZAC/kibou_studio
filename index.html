@@ -165,16 +165,18 @@
                       class="border border-slate-300 rounded-lg px-2.5 py-1 w-28 bg-white font-bold text-base text-slate-900 focus:outline-none" />
                   </div>
                   <div class="text-right">
-                    <span class="text-xs font-semibold text-slate-700 block">應找贖</span>
+                    <span id="cashChangeLabel" class="text-xs font-semibold text-slate-700 block">應找贖</span>
                     <span id="cashChange" class="text-lg font-bold text-slate-900">HK$0</span>
                   </div>
                 </div>
-                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-amber-200/80">
-                  <button type="button" onclick="setQuickCash('exact')" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">剛好</button>
-                  <button type="button" onclick="setQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">$100</button>
-                  <button type="button" onclick="setQuickCash(500)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">$500</button>
-                  <button type="button" onclick="addQuickCash(50)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">+$50</button>
-                  <button type="button" onclick="addQuickCash(100)" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 font-semibold text-xs px-2.5 py-1 rounded-lg">+$100</button>
+                <div class="flex flex-wrap gap-1 pt-1.5 border-t border-amber-200/80">
+                  <button type="button" onclick="setQuickCash('exact')" class="bg-white hover:bg-amber-100 active:bg-amber-200 border border-amber-300 text-slate-900 font-bold text-xs px-2 py-1.5 rounded-lg">剛好</button>
+                  <button type="button" onclick="setQuickCash(100)" class="bg-white hover:bg-amber-100 active:bg-amber-200 border border-amber-300 text-slate-900 font-bold text-xs px-2 py-1.5 rounded-lg">$100</button>
+                  <button type="button" onclick="setQuickCash(500)" class="bg-white hover:bg-amber-100 active:bg-amber-200 border border-amber-300 text-slate-900 font-bold text-xs px-2 py-1.5 rounded-lg">$500</button>
+                  <button type="button" onclick="addQuickCash(10)" class="bg-amber-100/70 hover:bg-amber-200/80 active:bg-amber-300 border border-amber-300 text-slate-900 font-semibold text-xs px-2 py-1.5 rounded-lg">+$10</button>
+                  <button type="button" onclick="addQuickCash(20)" class="bg-amber-100/70 hover:bg-amber-200/80 active:bg-amber-300 border border-amber-300 text-slate-900 font-semibold text-xs px-2 py-1.5 rounded-lg">+$20</button>
+                  <button type="button" onclick="addQuickCash(50)" class="bg-amber-100/70 hover:bg-amber-200/80 active:bg-amber-300 border border-amber-300 text-slate-900 font-semibold text-xs px-2 py-1.5 rounded-lg">+$50</button>
+                  <button type="button" onclick="addQuickCash(100)" class="bg-amber-100/70 hover:bg-amber-200/80 active:bg-amber-300 border border-amber-300 text-slate-900 font-semibold text-xs px-2 py-1.5 rounded-lg">+$100</button>
                 </div>
               </div>
 
@@ -767,6 +769,7 @@
           : 'pay-btn border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50 py-2 rounded-xl text-sm';
       });
       document.getElementById('cashCalcBox').classList.toggle('hidden', method !== '現金');
+      if (method === '現金') calcChange();
     }
 
     function setQuickCash(val) {
@@ -783,9 +786,23 @@
 
     function calcChange() {
       const total = Number(document.getElementById('cartTotal').textContent || 0);
-      const received = Number(document.getElementById('cashReceived').value || 0);
-      const change = Math.max(0, received - total);
-      document.getElementById('cashChange').textContent = `HK$${change}`;
+      const rawVal = document.getElementById('cashReceived').value;
+      const received = Number(rawVal || 0);
+      const labelEl = document.getElementById('cashChangeLabel');
+      const changeEl = document.getElementById('cashChange');
+
+      if (rawVal !== '' && received < total) {
+        labelEl.textContent = '尚欠金額';
+        labelEl.className = 'text-xs font-semibold text-rose-800 block';
+        changeEl.textContent = `HK$${total - received}`;
+        changeEl.className = 'text-lg font-bold text-rose-800';
+      } else {
+        labelEl.textContent = '應找贖';
+        labelEl.className = 'text-xs font-semibold text-slate-700 block';
+        const change = Math.max(0, received - total);
+        changeEl.textContent = `HK$${change}`;
+        changeEl.className = 'text-lg font-bold text-slate-900';
+      }
     }
 
     async function submitOrder() {
