@@ -16,7 +16,7 @@
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
-    button, select, summary {
+    button, select, summary, label {
       touch-action: manipulation;
       user-select: none;
       -webkit-user-select: none;
@@ -30,7 +30,7 @@
 
   <!-- 非阻斷式頂部操作提示橫幅（避開頂部狀態列模糊區） -->
   <div id="toastBanner" class="hidden fixed top-12 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-5 py-2.5 rounded-2xl shadow-lg text-sm font-semibold flex items-center gap-2.5 border border-slate-600">
-    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
     <span id="toastText"></span>
   </div>
 
@@ -209,7 +209,7 @@
             <input type="number" inputmode="numeric" id="newProdPrice" placeholder="售價 ($) *" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base text-slate-900 focus:bg-white focus:outline-none" />
             <div class="flex gap-2">
               <input type="number" inputmode="numeric" id="newProdStock" placeholder="庫存" value="20" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base text-slate-900 w-20 focus:bg-white focus:outline-none" />
-              <button onclick="addNewProduct()" class="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-4 py-2 rounded-xl flex-1 transition">新增</button>
+              <button id="addProdBtn" onclick="addNewProduct()" class="bg-teal-700 hover:bg-teal-800 text-white font-semibold px-4 py-2 rounded-xl flex-1 transition">新增</button>
             </div>
           </div>
         </div>
@@ -286,6 +286,76 @@
     </main>
   </div>
 
+  <!-- 訂製貨品輸入彈窗 -->
+  <div id="customProdModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-300 rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h3 class="font-bold text-xl text-slate-900 mb-1">訂製貨品</h3>
+      <p class="text-sm font-medium text-slate-600 mb-4">加入後將預設勾選「預訂」，並存入《3_交易明細》K 欄</p>
+
+      <div class="space-y-3 mb-5">
+        <div>
+          <label for="customProdNameInput" class="block text-xs font-bold text-slate-700 mb-1">訂製貨品名稱 *</label>
+          <input type="text" id="customProdNameInput" placeholder="例如：大口仔"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-2.5 text-base text-slate-900" />
+        </div>
+
+        <div>
+          <label for="customProdContentInput" class="block text-xs font-bold text-slate-700 mb-1">訂製內容（存入《3_交易明細》K 欄）</label>
+          <input type="text" id="customProdContentInput" placeholder="例如：123 / 刻字內容 / 款式要求"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-2.5 text-base text-slate-900" />
+        </div>
+
+        <div>
+          <label for="customProdPriceInput" class="block text-xs font-bold text-slate-700 mb-1">貨品價錢（HK$）*</label>
+          <input type="number" inputmode="numeric" min="0" id="customProdPriceInput" placeholder="輸入自訂價錢"
+            onkeydown="if(event.key==='Enter') confirmCustomProduct()"
+            class="w-full bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-2.5 text-base font-bold text-slate-900" />
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button type="button" onclick="confirmCustomProduct()"
+          class="flex-1 py-3 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold text-sm transition">
+          + 加入結帳單（預設預訂）
+        </button>
+        <button type="button" onclick="closeCustomProdModal()"
+          class="px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-sm transition">
+          取消
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 單項訂製內容 / 備註編輯彈窗（小齒輪點擊開啟） -->
+  <div id="itemNoteModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white border border-slate-300 rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <h3 id="itemNoteModalTitle" class="font-bold text-lg text-slate-900 mb-1">編輯訂製內容 / 備註</h3>
+      <p class="text-xs font-medium text-slate-600 mb-3">此內容將同步寫入試算表《3_交易明細》的 K 欄（訂製內容）</p>
+
+      <div class="mb-4">
+        <label for="itemNoteInput" class="block text-xs font-bold text-slate-700 mb-1.5">訂製內容或單項備註</label>
+        <input type="text" id="itemNoteInput" placeholder="輸入訂製內容、刻字或備註（留空可清除）"
+          onkeydown="if(event.key==='Enter') saveItemNoteModal()"
+          class="w-full bg-slate-50 border border-slate-300 focus:border-slate-600 focus:bg-white focus:outline-none rounded-xl px-3 py-2.5 text-base text-slate-900" />
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="saveItemNoteModal()"
+          class="flex-1 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold text-sm transition">
+          儲存內容
+        </button>
+        <button type="button" onclick="clearItemNoteModal()"
+          class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-semibold text-sm transition">
+          清空
+        </button>
+        <button type="button" onclick="closeItemNoteModal()"
+          class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-sm transition">
+          取消
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 顏色選擇與即時新增顏色彈窗 -->
   <div id="colorModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4">
     <div class="bg-white border border-slate-300 rounded-2xl max-w-md w-full p-5 shadow-xl">
@@ -343,16 +413,24 @@
       cart: [],
       selectedCategory: '全部',
       paymentMethod: 'PayMe',
-      activeModalProdIdx: null
+      activeModalProdIdx: null,
+      activeNoteCartIdx: null,
+      isSubmittingOrder: false
     };
 
     let toastTimer = null;
-    function showToast(msg) {
+    function showToast(msg, persistent = false) {
       const banner = document.getElementById('toastBanner');
+      const dot = document.getElementById('toastDot');
       document.getElementById('toastText').textContent = msg;
+      dot.className = persistent
+        ? 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse'
+        : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
       banner.classList.remove('hidden');
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => banner.classList.add('hidden'), 3000);
+      if (!persistent) {
+        toastTimer = setTimeout(() => banner.classList.add('hidden'), 2600);
+      }
     }
 
     window.onload = () => {
@@ -397,6 +475,24 @@
     function formatNowTime() {
       const now = new Date();
       return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+
+    // 統一將伺服器回傳的最新資料套用至前端（單次連線即完成同步）
+    function applySyncData(data) {
+      if (data.products) state.products = data.products;
+      if (data.orders) state.orders = data.orders;
+      if (data.details) state.details = data.details;
+      if (data.summary) state.summary = data.summary;
+
+      const badge = document.getElementById('syncBadge');
+      badge.textContent = `已同步 ${formatNowTime()}`;
+      badge.className = 'text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-full';
+
+      renderCategories();
+      renderPosProducts();
+      renderProductsTable();
+      renderOrdersTable();
+      renderStats();
     }
 
     function handleLoginSubmit(e) {
@@ -465,20 +561,7 @@
       if (data.status !== 'ok') {
         throw new Error(data.message || '操作密碼錯誤');
       }
-      state.products = data.products || [];
-      state.orders = data.orders || [];
-      state.details = data.details || [];
-      state.summary = data.summary || [];
-
-      const badge = document.getElementById('syncBadge');
-      badge.textContent = `已同步 ${formatNowTime()}`;
-      badge.className = 'text-xs font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-full';
-
-      renderCategories();
-      renderPosProducts();
-      renderProductsTable();
-      renderOrdersTable();
-      renderStats();
+      applySyncData(data);
     }
 
     async function refreshData() {
@@ -493,7 +576,7 @@
       }
       try {
         await fetchSheetDataWithPin(state.pin);
-        showToast('已從 Google 試算表同步最新資料');
+        showToast('已同步最新資料');
       } catch (err) {
         badge.textContent = '連線異常';
         badge.className = 'text-xs font-semibold bg-rose-100 text-rose-900 border border-rose-300 px-2.5 py-0.5 rounded-full';
@@ -540,7 +623,8 @@
     }
 
     function renderCategories() {
-      const cats = ['全部', ...new Set(state.products.map(p => p['分類']).filter(Boolean))];
+      const otherCats = [...new Set(state.products.map(p => p['分類']).filter(c => c && c !== '訂製'))];
+      const cats = ['全部', '訂製', ...otherCats];
       document.getElementById('categoryFilters').innerHTML = cats.map(c => `
         <button onclick="state.selectedCategory='${escHtml(c)}';renderCategories();renderPosProducts();"
           class="px-3 py-1 rounded-full text-xs sm:text-sm transition ${state.selectedCategory === c ? 'bg-slate-700 text-white font-semibold' : 'bg-slate-100 text-slate-700 font-medium border border-slate-300 hover:bg-slate-200'}">
@@ -551,7 +635,30 @@
 
     function renderPosProducts() {
       const q = document.getElementById('posSearch').value.trim().toLowerCase();
-      document.getElementById('posProductGrid').innerHTML = state.products.map((p, idx) => {
+
+      // 置頂第一個固定貨品：「訂製貨品」（不顯示顏色與存貨，售價自訂）
+      let customCardHtml = '';
+      const matchCustomCat = state.selectedCategory === '全部' || state.selectedCategory === '訂製';
+      const matchCustomQ = !q || '訂製貨品'.includes(q) || '訂製'.includes(q);
+      if (matchCustomCat && matchCustomQ) {
+        customCardHtml = `
+          <button onclick="openCustomProdModal()"
+            class="text-left border border-indigo-300 bg-indigo-50/50 hover:border-indigo-600 active:bg-indigo-100/70 rounded-xl p-2.5 h-[96px] overflow-hidden transition flex flex-col justify-between active:scale-[0.98]">
+            <div class="w-full min-w-0">
+              <div class="flex justify-between items-center text-[11px] text-indigo-800 mb-0.5">
+                <span class="font-semibold truncate">訂製</span>
+              </div>
+              <div class="font-bold text-sm text-slate-900 truncate leading-tight">訂製貨品</div>
+              <div class="mt-0.5 text-xs text-indigo-700 truncate">點擊輸入名稱與內容</div>
+            </div>
+            <div class="w-full pt-1 border-t border-indigo-200/70 flex items-center justify-between">
+              <span class="font-bold text-sm text-indigo-950">HK$自訂</span>
+            </div>
+          </button>
+        `;
+      }
+
+      const regularCardsHtml = state.products.map((p, idx) => {
         const matchCat = state.selectedCategory === '全部' || p['分類'] === state.selectedCategory;
         const matchQ = !q || String(p['貨品名稱']).toLowerCase().includes(q);
         if (!matchCat || !matchQ) return '';
@@ -570,13 +677,21 @@
           styleBadge = `<div class="text-xs font-medium text-amber-800 truncate">尚未設定顏色</div>`;
         }
 
+        const stockLabel = out
+          ? `<span class="shrink-0 ml-1 text-amber-800 font-bold">餘 0 · 可預訂</span>`
+          : `<span class="shrink-0 ml-1">餘 ${stock}</span>`;
+
+        const cardBorder = out
+          ? 'border-amber-300 bg-amber-50/40 hover:border-amber-500 active:bg-amber-100/60'
+          : 'border-slate-300 bg-white hover:border-slate-600 active:bg-slate-100';
+
         return `
-          <button onclick="handleProductClick(${idx})" ${out ? 'disabled' : ''}
-            class="text-left border border-slate-300 rounded-xl p-2.5 h-[96px] overflow-hidden transition flex flex-col justify-between ${out ? 'bg-slate-100 opacity-55 cursor-not-allowed' : 'hover:border-slate-600 active:bg-slate-100 active:scale-[0.98] bg-white'}">
+          <button onclick="handleProductClick(${idx})"
+            class="text-left border rounded-xl p-2.5 h-[96px] overflow-hidden transition flex flex-col justify-between active:scale-[0.98] ${cardBorder}">
             <div class="w-full min-w-0">
               <div class="flex justify-between items-center text-[11px] text-slate-500 mb-0.5">
                 <span class="font-medium truncate">${escHtml(p['分類'])}</span>
-                <span class="shrink-0 ml-1">餘 ${stock}</span>
+                ${stockLabel}
               </div>
               <div class="font-bold text-sm text-slate-900 truncate leading-tight">${escHtml(p['貨品名稱'])}</div>
               <div class="mt-0.5">${styleBadge}</div>
@@ -587,11 +702,111 @@
           </button>
         `;
       }).join('');
+
+      document.getElementById('posProductGrid').innerHTML = customCardHtml + regularCardsHtml;
+    }
+
+    // 開啟訂製貨品輸入彈窗
+    function openCustomProdModal() {
+      document.getElementById('customProdNameInput').value = '';
+      document.getElementById('customProdContentInput').value = '';
+      document.getElementById('customProdPriceInput').value = '';
+      document.getElementById('customProdModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('customProdNameInput').focus(), 50);
+    }
+
+    function closeCustomProdModal() {
+      document.getElementById('customProdModal').classList.add('hidden');
+    }
+
+    // 確認加入訂製貨品（預設勾選「預訂」）
+    function confirmCustomProduct() {
+      const customName = document.getElementById('customProdNameInput').value.trim();
+      const customContent = document.getElementById('customProdContentInput').value.trim();
+      const priceRaw = document.getElementById('customProdPriceInput').value.trim();
+      const price = Number(priceRaw);
+
+      if (!customName) {
+        alert('請輸入訂製貨品名稱');
+        document.getElementById('customProdNameInput').focus();
+        return;
+      }
+      if (priceRaw === '' || isNaN(price) || price < 0) {
+        alert('請輸入有效的貨品價錢');
+        document.getElementById('customProdPriceInput').focus();
+        return;
+      }
+
+      const fullName = '訂製貨品:' + customName;
+      const existing = state.cart.find(i =>
+        i.isCustom &&
+        i.name === fullName &&
+        String(i.customContent || '') === customContent &&
+        Number(i.price) === price &&
+        Boolean(i.isPreorder) === true
+      );
+
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          name: fullName,
+          color: '',
+          price: price,
+          qty: 1,
+          itemDiscount: 0,
+          isPreorder: true,
+          isCustom: true,
+          customContent: customContent
+        });
+      }
+
+      renderCart();
+      closeCustomProdModal();
+    }
+
+    // 開啟單項訂製內容 / 備註編輯彈窗（小齒輪點擊）
+    function openItemNoteModal(idx) {
+      const item = state.cart[idx];
+      if (!item) return;
+      state.activeNoteCartIdx = idx;
+      const colorText = (item.color && item.color !== '單一款式') ? ` (${item.color})` : '';
+      document.getElementById('itemNoteModalTitle').textContent = `${item.name}${colorText}`;
+      document.getElementById('itemNoteInput').value = item.customContent || '';
+      document.getElementById('itemNoteModal').classList.remove('hidden');
+      setTimeout(() => {
+        const inp = document.getElementById('itemNoteInput');
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }, 50);
+    }
+
+    function closeItemNoteModal() {
+      state.activeNoteCartIdx = null;
+      document.getElementById('itemNoteModal').classList.add('hidden');
+    }
+
+    function saveItemNoteModal() {
+      const idx = state.activeNoteCartIdx;
+      if (idx === null || !state.cart[idx]) return closeItemNoteModal();
+      state.cart[idx].customContent = document.getElementById('itemNoteInput').value.trim();
+      renderCart();
+      closeItemNoteModal();
+    }
+
+    function clearItemNoteModal() {
+      const idx = state.activeNoteCartIdx;
+      if (idx === null || !state.cart[idx]) return closeItemNoteModal();
+      state.cart[idx].customContent = '';
+      renderCart();
+      closeItemNoteModal();
     }
 
     function handleProductClick(prodIdx) {
       const prod = state.products[prodIdx];
       if (!prod) return;
+
+      const isOut = Number(prod['庫存數量'] || 0) <= 0;
 
       if (isSingleStyle(prod)) {
         addToCart(prod['貨品名稱'], '單一款式', Number(prod['售價']));
@@ -601,9 +816,10 @@
       const colors = parseProductColors(prod);
       state.activeModalProdIdx = prodIdx;
       document.getElementById('colorModalTitle').textContent = prod['貨品名稱'];
+      const outNotice = isOut ? '（現貨餘 0，加入將自動勾選預訂）' : '';
       document.getElementById('colorModalPrice').textContent = colors.length > 0
-        ? `單價：HK$${prod['售價']}（請點選顏色或即時新增）`
-        : `單價：HK$${prod['售價']}（此貨品尚未設定顏色）`;
+        ? `單價：HK$${prod['售價']}${outNotice}`
+        : `單價：HK$${prod['售價']}（此貨品尚未設定顏色）${outNotice}`;
 
       const optionsBox = document.getElementById('colorModalOptions');
       if (colors.length > 0) {
@@ -677,9 +893,7 @@
         });
         if (res.status !== 'ok') throw new Error(res.message);
 
-        prod['貨品顏色種類'] = updatedColorsStr;
-        renderPosProducts();
-        renderProductsTable();
+        applySyncData(res);
         addToCart(prod['貨品名稱'], newColor, Number(prod['售價']));
         closeColorModal();
         showToast(`已新增顏色「${newColor}」並加入結帳單`);
@@ -697,9 +911,23 @@
     }
 
     function addToCart(name, color, price) {
-      const existing = state.cart.find(i => i.name === name && i.color === color);
+      const prod = state.products.find(p => String(p['貨品名稱']).trim() === String(name).trim());
+      const defaultPreorder = prod ? Number(prod['庫存數量'] || 0) <= 0 : false;
+      const existing = state.cart.find(i =>
+        !i.isCustom &&
+        !String(i.customContent || '').trim() &&
+        i.name === name &&
+        i.color === color &&
+        Boolean(i.isPreorder) === defaultPreorder
+      );
       if (existing) existing.qty += 1;
-      else state.cart.push({ name, color, price, qty: 1, itemDiscount: 0 });
+      else state.cart.push({ name, color, price, qty: 1, itemDiscount: 0, isPreorder: defaultPreorder, isCustom: false, customContent: '' });
+      renderCart();
+    }
+
+    function toggleCartPreorder(idx, checked) {
+      if (!state.cart[idx]) return;
+      state.cart[idx].isPreorder = Boolean(checked);
       renderCart();
     }
 
@@ -717,16 +945,48 @@
         } else if (item.color) {
           colorBadge = `<span class="text-xs font-semibold bg-sky-100 text-sky-900 border border-sky-300 px-1.5 py-0.5 rounded">${escHtml(item.color)}</span>`;
         }
+
+        const hasNote = Boolean(String(item.customContent || '').trim());
+        const customContentHtml = hasNote
+          ? `<div class="text-xs font-medium text-indigo-900 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5 mt-0.5 truncate">訂製內容：${escHtml(item.customContent)}</div>`
+          : '';
+
+        const preChecked = Boolean(item.isPreorder);
+        const cardStyle = preChecked
+          ? 'border-amber-400 bg-amber-50/70'
+          : (item.isCustom ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-300 bg-slate-50');
+        const preLabelStyle = preChecked
+          ? 'border-amber-400 bg-amber-100 text-amber-900 font-bold'
+          : 'border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100';
+        const gearBtnStyle = hasNote
+          ? 'border-indigo-400 bg-indigo-100 text-indigo-800 hover:bg-indigo-200'
+          : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+
         return `
-          <div class="border border-slate-300 rounded-xl p-2 flex items-center justify-between gap-2 text-sm bg-slate-50">
+          <div class="border ${cardStyle} rounded-xl p-2 flex items-center justify-between gap-1.5 text-sm transition">
             <div class="flex-1 min-w-0">
               <div class="font-bold text-slate-900 truncate">${escHtml(item.name)} ${colorBadge}</div>
-              <div class="text-xs text-slate-600 mt-0.5 flex items-center gap-2">
+              ${customContentHtml}
+              <div class="text-xs text-slate-600 mt-0.5 flex items-center gap-1.5 flex-wrap">
                 <span>單價 $${item.price}</span>
-                <label class="flex items-center gap-1">單件減 $<input type="number" inputmode="numeric" min="0" value="${item.itemDiscount}" onchange="state.cart[${idx}].itemDiscount=Number(this.value||0);recalcCart();" class="w-14 border border-slate-300 rounded px-1.5 py-0.5 bg-white text-slate-900 font-semibold text-base text-right" /></label>
+                <label class="flex items-center gap-1">單件減 $<input type="number" inputmode="numeric" min="0" value="${item.itemDiscount}" onchange="state.cart[${idx}].itemDiscount=Number(this.value||0);recalcCart();" class="w-12 border border-slate-300 rounded px-1 py-0.5 bg-white text-slate-900 font-semibold text-base text-right" /></label>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+
+            <button type="button" onclick="openItemNoteModal(${idx})" title="編輯訂製內容或備註"
+              class="w-9 h-9 rounded-xl border ${gearBtnStyle} flex items-center justify-center shrink-0 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
+
+            <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl border ${preLabelStyle} cursor-pointer shrink-0 text-xs transition">
+              <span>預訂</span>
+              <input type="checkbox" ${preChecked ? 'checked' : ''} onchange="toggleCartPreorder(${idx}, this.checked)" class="w-4 h-4 accent-amber-600 rounded cursor-pointer" />
+            </label>
+
+            <div class="flex items-center gap-1 shrink-0">
               <button onclick="changeQty(${idx}, -1)" class="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 font-bold text-lg">-</button>
               <span class="w-6 text-center font-bold text-base text-slate-900">${item.qty}</span>
               <button onclick="changeQty(${idx}, 1)" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white font-bold text-lg">+</button>
@@ -815,36 +1075,80 @@
       }
     }
 
+    // 樂觀即時入單：按下確認即清空畫面，背景單次連線寫入試算表（預訂與訂製項目不扣現貨庫存）
     async function submitOrder() {
       if (!state.cart.length) return alert('購物車仍是空的');
+      if (state.isSubmittingOrder) return;
+
+      const backup = {
+        cart: JSON.parse(JSON.stringify(state.cart)),
+        igDiscount: document.getElementById('igDiscount').checked,
+        orderDiscount: document.getElementById('orderDiscount').value,
+        orderAdjustment: document.getElementById('orderAdjustment').value,
+        paymentMethod: state.paymentMethod,
+        custName: document.getElementById('custName').value,
+        custPhone: document.getElementById('custPhone').value,
+        custIg: document.getElementById('custIg').value,
+        orderNote: document.getElementById('orderNote').value,
+        cashReceived: document.getElementById('cashReceived').value
+      };
+
+      const orderPayload = {
+        items: backup.cart,
+        igDiscount: backup.igDiscount,
+        orderDiscount: Number(backup.orderDiscount || 0),
+        adjustment: Number(backup.orderAdjustment || 0),
+        paymentMethod: backup.paymentMethod,
+        customerName: backup.custName.trim(),
+        customerPhone: backup.custPhone.trim(),
+        customerIg: backup.custIg.trim(),
+        note: backup.orderNote.trim(),
+        status: '已完成'
+      };
+
+      // 本地先即時扣除現貨顯示庫存（預訂與訂製項目不扣庫存）並清空購物車
+      backup.cart.forEach(item => {
+        if (item.isPreorder || item.isCustom) return;
+        const prod = state.products.find(p => String(p['貨品名稱']).trim() === String(item.name).trim());
+        if (prod) {
+          prod['庫存數量'] = Math.max(0, Number(prod['庫存數量'] || 0) - Number(item.qty || 0));
+        }
+      });
+      renderPosProducts();
+      clearCart();
+
+      state.isSubmittingOrder = true;
       const btn = document.getElementById('submitOrderBtn');
       btn.disabled = true;
-      btn.textContent = '寫入試算表中...';
+      showToast('正在儲存訂單至試算表...', true);
+
       try {
         const res = await postApi({
           action: 'createOrder',
-          order: {
-            items: state.cart,
-            igDiscount: document.getElementById('igDiscount').checked,
-            orderDiscount: Number(document.getElementById('orderDiscount').value || 0),
-            adjustment: Number(document.getElementById('orderAdjustment').value || 0),
-            paymentMethod: state.paymentMethod,
-            customerName: document.getElementById('custName').value.trim(),
-            customerPhone: document.getElementById('custPhone').value.trim(),
-            customerIg: document.getElementById('custIg').value.trim(),
-            note: document.getElementById('orderNote').value.trim(),
-            status: '已完成'
-          }
+          order: orderPayload
         });
         if (res.status !== 'ok') throw new Error(res.message);
+
+        applySyncData(res);
         showToast(`✓ 訂單 ${res.orderId} 已成功入數`);
-        clearCart();
-        await fetchSheetDataWithPin(state.pin);
       } catch (err) {
-        alert('入數失敗：' + err.message);
+        // 若寫入失敗，自動還原剛才的購物車內容
+        state.cart = backup.cart;
+        document.getElementById('igDiscount').checked = backup.igDiscount;
+        document.getElementById('orderDiscount').value = backup.orderDiscount;
+        document.getElementById('orderAdjustment').value = backup.orderAdjustment;
+        selectPayment(backup.paymentMethod);
+        document.getElementById('custName').value = backup.custName;
+        document.getElementById('custPhone').value = backup.custPhone;
+        document.getElementById('custIg').value = backup.custIg;
+        document.getElementById('orderNote').value = backup.orderNote;
+        document.getElementById('cashReceived').value = backup.cashReceived;
+        renderCart();
+        document.getElementById('toastBanner').classList.add('hidden');
+        alert('入數失敗，已自動還原購物車內容：' + err.message);
       } finally {
+        state.isSubmittingOrder = false;
         btn.disabled = false;
-        btn.textContent = '✓ 確認收款並寫入試算表';
       }
     }
 
@@ -892,7 +1196,7 @@
             <td class="p-2.5 text-xs font-semibold whitespace-nowrap">${Number(p['庫存數量']) > 0 ? '<span class="text-teal-800">上架中</span>' : '<span class="text-rose-800">缺貨</span>'}</td>
             <td class="p-2.5">
               <div class="flex items-center gap-1.5 whitespace-nowrap">
-                <button onclick="saveProductRow(${idx})" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3 py-2 rounded-lg transition">儲存</button>
+                <button id="btn-save-prod-${idx}" onclick="saveProductRow(${idx})" class="bg-slate-700 hover:bg-slate-800 text-white font-medium text-xs px-3 py-2 rounded-lg transition">儲存</button>
                 ${deleteBtnHtml}
               </div>
             </td>
@@ -918,8 +1222,8 @@
           name: p['貨品名稱']
         });
         if (res.status !== 'ok') throw new Error(res.message);
+        applySyncData(res);
         showToast(res.message || `已刪除貨品 ${p['貨品名稱']}`);
-        await fetchSheetDataWithPin(state.pin);
       } catch (err) {
         alert('刪除失敗：' + err.message);
         if (btn) {
@@ -934,23 +1238,34 @@
       const price = Number(document.getElementById('newProdPrice').value);
       if (!name || !price) return alert('請填寫貨品名稱與售價');
       const rawColors = document.getElementById('newProdColors').value.trim();
-      const res = await postApi({
-        action: 'addProduct',
-        product: {
-          category: document.getElementById('newProdCat').value.trim() || '匙扣',
-          name,
-          colors: rawColors,
-          price,
-          stock: Number(document.getElementById('newProdStock').value || 0)
-        }
-      });
-      if (res.status === 'ok') {
+      const btn = document.getElementById('addProdBtn');
+      btn.disabled = true;
+      btn.textContent = '新增中...';
+
+      try {
+        const res = await postApi({
+          action: 'addProduct',
+          product: {
+            category: document.getElementById('newProdCat').value.trim() || '匙扣',
+            name,
+            colors: rawColors,
+            price,
+            stock: Number(document.getElementById('newProdStock').value || 0)
+          }
+        });
+        if (res.status !== 'ok') throw new Error(res.message);
+
+        applySyncData(res);
         showToast(`已新增貨品 ${res.code}（${name}）`);
         document.getElementById('newProdName').value = '';
         document.getElementById('newProdColors').value = '';
         document.getElementById('newProdPrice').value = '';
-        await fetchSheetDataWithPin(state.pin);
-      } else alert(res.message);
+      } catch (err) {
+        alert('新增失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '新增';
+      }
     }
 
     function setSingleStyle(idx) {
@@ -980,21 +1295,34 @@
 
     async function saveProductRow(idx) {
       const p = state.products[idx];
-      const res = await postApi({
-        action: 'updateProduct',
-        product: {
-          code: p['貨品編號'],
-          category: document.getElementById(`p-cat-${idx}`).value.trim(),
-          name: document.getElementById(`p-name-${idx}`).value.trim(),
-          colors: p['貨品顏色種類'],
-          price: Number(document.getElementById(`p-price-${idx}`).value),
-          stock: Number(document.getElementById(`p-stock-${idx}`).value)
-        }
-      });
-      if (res.status === 'ok') {
+      const btn = document.getElementById(`btn-save-prod-${idx}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '儲存中...';
+      }
+      try {
+        const res = await postApi({
+          action: 'updateProduct',
+          product: {
+            code: p['貨品編號'],
+            category: document.getElementById(`p-cat-${idx}`).value.trim(),
+            name: document.getElementById(`p-name-${idx}`).value.trim(),
+            colors: p['貨品顏色種類'],
+            price: Number(document.getElementById(`p-price-${idx}`).value),
+            stock: Number(document.getElementById(`p-stock-${idx}`).value)
+          }
+        });
+        if (res.status !== 'ok') throw new Error(res.message);
+
+        applySyncData(res);
         showToast(`${p['貨品編號']} 已更新至試算表`);
-        await fetchSheetDataWithPin(state.pin);
-      } else alert(res.message);
+      } catch (err) {
+        alert('更新失敗：' + err.message);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '儲存';
+        }
+      }
     }
 
     function renderOrdersTable() {
@@ -1007,19 +1335,23 @@
       document.getElementById('ordersTableBody').innerHTML = rows.map(o => {
         const oid = String(o['訂單編號']);
         const noteVal = o['備註'] ?? o['備注'] ?? '';
-        const itemsText = state.details
+        const itemsHtml = state.details
           .filter(d => String(d['訂單編號']) === oid)
           .map(d => {
             const c = String(d['貨品顏色'] || '').trim();
-            const pName = d['售出貨品'] || d['貨品名稱'] || '';
-            return `${pName}${c ? `(${c})` : ''}×${d['數量']}`;
+            const pName = escHtml(d['售出貨品'] || d['貨品名稱'] || '');
+            const statusVal = String(d['狀態'] || d['貨品狀態'] || '').trim();
+            const preBadge = (statusVal === '預訂' || statusVal === '預定')
+              ? `<span class="inline-block bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold px-1.5 py-0.2 rounded ml-1">預訂</span>`
+              : '';
+            return `${pName}${c ? `(${escHtml(c)})` : ''}${preBadge}×${escHtml(d['數量'])}`;
           })
           .join('、');
         return `
           <tr class="border-b border-slate-200 hover:bg-slate-50">
             <td class="p-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${escHtml(oid)}</td>
             <td class="p-2.5 text-xs text-slate-600 whitespace-nowrap">${escHtml(o['日期時間'])}</td>
-            <td class="p-2.5 text-xs font-medium text-slate-800">${escHtml(itemsText)}</td>
+            <td class="p-2.5 text-xs font-medium text-slate-800">${itemsHtml}</td>
             <td class="p-2.5 font-bold text-slate-900 whitespace-nowrap">HK$${o['實收總額']}</td>
             <td class="p-2.5">
               <select id="ord-pay-${escHtml(oid)}" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-900 bg-white">
@@ -1065,11 +1397,10 @@
           }
         });
         if (res.status !== 'ok') throw new Error(res.message);
+        applySyncData(res);
         showToast(res.message || `訂單 ${oid} 已更新`);
-        await fetchSheetDataWithPin(state.pin);
       } catch (err) {
         alert('更新失敗：' + err.message);
-      } finally {
         if (btn) {
           btn.disabled = false;
           btn.textContent = '更新';
@@ -1081,7 +1412,7 @@
       const orig = state.orders.find(o => String(o['訂單編號']) === oid);
       const isCompleted = orig && String(orig['訂單狀態']).trim() === '已完成';
       const confirmMsg = isCompleted
-        ? `確定要刪除訂單「${oid}」嗎？\n刪除後將同步移除該筆交易明細，並自動加回相關貨品的庫存數量。`
+        ? `確定要刪除訂單「${oid}」嗎？\n刪除後將同步移除該筆交易明細，並自動加回現貨貨品的庫存數量（預訂與訂製項目不會變動庫存）。`
         : `確定要刪除已取消的訂單「${oid}」嗎？`;
 
       if (!confirm(confirmMsg)) return;
@@ -1097,8 +1428,8 @@
           orderId: oid
         });
         if (res.status !== 'ok') throw new Error(res.message);
+        applySyncData(res);
         showToast(res.message || `已刪除訂單 ${oid}`);
-        await fetchSheetDataWithPin(state.pin);
       } catch (err) {
         alert('刪除訂單失敗：' + err.message);
         if (btn) {
